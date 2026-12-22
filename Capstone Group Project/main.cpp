@@ -1,5 +1,6 @@
 // main.cpp
 #include "Library.h"
+#include "Input.h"
 
 int main() {
     Library myLibrary;
@@ -7,8 +8,14 @@ int main() {
     
     cout << "=== LibraVault ===\n";
     
-    // Login first
+    // Login first, a limited number of tries slows down password guessing
+    int triesLeft = 5;
     while (!myLibrary.login()) {
+        triesLeft--;
+        if (triesLeft == 0) {
+            cout << "Too many failed logins, closing the program.\n";
+            return 1;
+        }
         cout << "Please try again.\n";
     }
     
@@ -24,9 +31,7 @@ int main() {
         cout << "8. Checkout Book\n";
         cout << "9. Return Book\n";
         cout << "10. Exit\n";
-        cout << "Enter choice: ";
-        cin >> choice;
-        if (cin.eof()) break; // no more input, leave instead of looping forever
+        choice = readInt("Enter choice: ");
         
         if (choice == 1) {
             myLibrary.AddBook();
@@ -46,13 +51,9 @@ int main() {
             myLibrary.CheckoutBook();
         } else if (choice == 9) {
             myLibrary.ReturnBook();
-        // Adding an exception handling
-        } else if (cin.fail() || choice < 1 || choice > 10) {
-			cin.clear(); // Reset state bits
-			cin.ignore(10000, '\n');  // Discard up to 10000 characters or until new line
-			cout << "Invalid choice, try again.\n";
-		}
-
+        } else if (choice != 10) {
+            cout << "Invalid choice, try again.\n";
+        }
         
     } while (choice != 10);
     

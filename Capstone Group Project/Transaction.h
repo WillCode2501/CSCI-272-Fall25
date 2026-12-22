@@ -16,6 +16,7 @@ private:
     string dueDate;       // Due date for return
     string returnDate;    // Actual return date
     string status;        // Status: "checked out" or "returned"
+    string isbn;          // Which book, because two books can share a title
 
 public:
     // Constructors
@@ -30,6 +31,8 @@ public:
     string getDueDate() const;
     string getReturnDate() const;
     string getStatus() const;
+    string getIsbn() const;
+    bool isOpen() const; // still checked out
     
     // Setters (controlled modification)
     void setBookTitle(const string& bookTitle);
@@ -38,6 +41,7 @@ public:
     void setDueDate(const string& dueDate);
     void setReturnDate(const string& returnDate);
     void setStatus(const string& status);
+    void setIsbn(const string& isbn);
     
     // Display methods
     string toString() const;
@@ -47,7 +51,6 @@ public:
     // File I/O (Staff only functions)
     static void saveToFile(const vector<Transaction>& transactions, const string& filename);
     static vector<Transaction> loadFromFile(const string& filename);
-    static void logTransaction(const Transaction& t, const string& filename);
 };
 
 #endif

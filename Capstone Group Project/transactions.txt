@@ -1,0 +1,15 @@
+The Great Gatsby|alice|2023-10-01|2023-10-15|2023-10-14|returned|978-0743273565
+To Kill a Mockingbird|Bob|2023-10-02|2023-10-16|2023-10-15|returned|978-0060935467
+1984|charlie|2023-10-05|2023-10-19||checked out|978-0451524935
+Pride and Prejudice|Diana|2023-10-08|2023-10-22|2023-10-20|returned|978-0141439518
+The Catcher in the Rye|Eve|2023-10-10|2023-10-24||checked out|978-0316769488
+Brave New World|Frank|2023-10-12|2023-10-26||checked out|978-0060850524
+The Great Gatsby|NewMember|2023-11-01|2023-11-15||checked out|978-0743273565
+The Great Gatsby|NewMember|2023-11-01|2023-11-15||checked out|978-0743273565
+The Great Gatsby|NewMember|2023-11-01|2023-11-15||checked out|978-0743273565
+The Great Gatsby|NewMember|2023-11-01|2023-11-15||checked out|978-0743273565
+The Great Gatsby|NewMember|2023-11-01|2023-11-15||checked out|978-0743273565
+wwe|admin|2024-01-01|2024-01-15||checked out|
+The Hobbit|admin|2024-01-01|2024-01-15|2025-12-04|returned|978-0547928227
+Brave New World|admin|2024-01-01|2024-01-15|2025-12-03|returned|978-0060850524
+To Kill a Mockingbird|alice|2024-01-01|2024-01-15|2025-12-04|returned|978-0060935467

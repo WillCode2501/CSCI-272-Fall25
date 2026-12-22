@@ -3,9 +3,8 @@
 
 #include "MemberAccount.h"
 #include <iomanip>
-#include <sstream>
-#include <fstream>
-#include <cstdlib> // for exit()
+#include "FileStore.h"
+#include "Password.h"
 
 // Full constructor, fills everything
 MemberAccount::MemberAccount(const string& username, const string& password, const string& name, const string& email, const string& memberID, const string& role) {
@@ -55,7 +54,7 @@ void MemberAccount::setRole(const string& role) {this->role = role;}
 
 // Check if login credentials match
 bool MemberAccount::login(const string& username, const string& password) const {
-    return (this->username == username && this->password == password);
+    return (this->username == username && checkPassword(password, this->password));
 }
 
 // Check if member is staff
@@ -94,55 +93,27 @@ void MemberAccount::display() const {
 // Read line load from file
 vector<MemberAccount*> MemberAccount::loadFromFile(const string& filename) {
     vector<MemberAccount*> members;
-    ifstream inFile(filename);
+    for (const Record& record : readRecords(filename, 6, 6)) {
+        const vector<string>& f = record.fields;
+        // older files hold plain text passwords, turn them into hashes
+        string password = isHashed(f[1]) ? f[1] : hashPassword(f[1]);
 
-    if (!inFile) {
-        cerr << filename << " could not be opened!" << endl;
-        exit(EXIT_FAILURE);
-    }
-
-    string line;
-    while (getline(inFile, line)) {
-        // files saved on Windows end each line with '\r', remove it so Mac/Linux read it the same
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty()) continue; // skip blank lines
-        istringstream iss(line);
-        string username, password, name, email, memberID, role;
-
-        getline(iss, username, '|');
-        getline(iss, password, '|');
-        getline(iss, name, '|');
-        getline(iss, email, '|');
-        getline(iss, memberID, '|');
-        getline(iss, role, '|');
-
-        MemberAccount* acc = nullptr;
-        if (role == "staff") {
-            acc = new StaffAccount(username, password, name, email, memberID, "staff");
+        if (f[5] == "staff") {
+            members.push_back(new StaffAccount(f[0], password, f[2], f[3], f[4], "staff"));
+        } else if (f[5] == "user") {
+            members.push_back(new UserAccount(f[0], password, f[2], f[3], f[4], "user"));
         } else {
-            acc = new UserAccount(username, password, name, email, memberID, "user");
+            stopOnBadLine(filename, record.lineNumber, "the role must be staff or user");
         }
-        members.push_back(acc);
     }
-
     return members;
 }
 
-
-
 // Save data to file
 void MemberAccount::saveToFile(const vector<MemberAccount*>& members, const string& filename) {
-    ofstream outFile(filename);
-    if (outFile.is_open()) {
-        for (const MemberAccount* member : members) {
-            outFile << member->toFileFormat() << endl;
-        }
-        outFile.close();
-        cout << "Members saved to " << filename << endl;
-    } else {
-        cerr << "Error: " << filename << " could not open file for writing." << endl;
-        exit(EXIT_FAILURE); // Terminate the program with a failure status
-    }
+    vector<string> lines;
+    for (const MemberAccount* member : members) lines.push_back(member->toFileFormat());
+    writeLines(filename, lines);
 }
 
 // StaffAccout override

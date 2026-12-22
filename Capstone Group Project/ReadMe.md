@@ -13,11 +13,11 @@ Build and run:
 You need a C++ compiler that supports C++11 or later, such as g++. Run these commands from inside this folder, because the program looks for the .txt files in the folder it is started from.
 
 ```
-g++ -std=c++11 main.cpp Library.cpp BookInfo.cpp MemberAccount.cpp Transaction.cpp -o libravault
+g++ -std=c++11 -O2 main.cpp Library.cpp BookInfo.cpp MemberAccount.cpp Transaction.cpp Input.cpp FileStore.cpp Password.cpp -o libravault
 ./libravault
 ```
 
-On Windows, run `libravault.exe` instead of `./libravault`. Log in with any username and password from members.txt. The role at the end of each line says whether the account is staff or user.
+On Windows, run `libravault.exe` instead of `./libravault`. Two sample accounts to try: `admin` / `admin1234` (staff) and `alice` / `pass123` (user). These passwords are public, so remove or replace the sample accounts before real use.
 
 Menu access:
 
@@ -26,21 +26,25 @@ Menu access:
 | Add or remove books and members | Yes | No |
 | View member accounts and transactions | Yes | No |
 | View the catalog, check out, return | Yes | Yes |
+| Return a book for another member | Yes | No |
 
 Data files:
 
-Each line is one record, with the fields separated by `|`. For that reason the program does not accept `|` in anything you type. Every completed change is saved right away.
+Each line is one record, with the fields separated by `|`. A damaged line stops the program with its line number, and nothing is overwritten. For that reason the program does not accept `|` in anything you type. Every completed change is saved right away.
 
 - bookinfo.txt: title, author, ISBN, genre, total copies, available copies
-- members.txt: username, password, full name, email, member ID, role (staff or user)
-- transactions.txt: book title, username, loan date, due date, return date, status (checked out or returned)
+- members.txt: username, password hash, full name, email, member ID, role (staff or user)
+- transactions.txt: book title, username, loan date, due date, return date, status (checked out or returned), ISBN
 
-Known limits:
+Tests:
 
-- Passwords are stored as plain text, so only use made-up ones.
-- Loans are matched to books by title, not by ISBN.
-- A book or member can be removed while a loan is still open, and that loan can then no longer be returned.
-- Some sample loans belong to usernames that have no account, so nobody can return them.
+With Python 3 and g++ installed, this builds the program and runs every test on temporary copies of the data:
+
+```
+python tests/run_tests.py
+```
+
+GitHub runs the same tests on Windows, Mac and Linux for every pull request. [CHANGES.md](CHANGES.md) lists each bug and loophole that was fixed, the test that covers it, and the limits that remain.
 
 Purpose:
 Understanding the usage of headers and cpp files, inheritance, polymorphism, operator overloading, menu-driven system, data storage, functions, pointers, string manipulation, exception handling, template, and everything else learned in C++ object orienating programming.
