@@ -17,6 +17,10 @@ private:
 
 public:
     Library();
+    ~Library();
+    // a copy would delete the same accounts twice
+    Library(const Library&) = delete;
+    Library& operator=(const Library&) = delete;
     
     // Data loading/saving
     void loadData();

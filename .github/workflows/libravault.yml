@@ -1,0 +1,30 @@
+name: LibraVault tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and run every test
+        working-directory: Capstone Group Project
+        shell: bash
+        run: $(command -v python3 || command -v python) tests/run_tests.py
+      - name: Run every test again with memory checks
+        if: runner.os == 'Linux'
+        working-directory: Capstone Group Project
+        run: |
+          g++ -std=c++11 -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=all *.cpp -o "$RUNNER_TEMP/checked"
+          python3 tests/run_tests.py --program "$RUNNER_TEMP/checked"

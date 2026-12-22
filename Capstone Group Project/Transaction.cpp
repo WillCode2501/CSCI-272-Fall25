@@ -2,8 +2,7 @@
 // Stores Transaction data: loan date, due date, and member who loaned
 #include "Transaction.h"
 #include <iomanip>
-#include <sstream>
-#include <fstream>
+#include "FileStore.h"
 
 // Full constructor
 Transaction::Transaction(const string& bookTitle, const string& member, const string& loanDate, const string& dueDate, const string& returnDate, const string& status) {
@@ -41,6 +40,8 @@ string Transaction::getLoanDate() const { return loanDate; }
 string Transaction::getDueDate() const { return dueDate; }
 string Transaction::getReturnDate() const { return returnDate; }
 string Transaction::getStatus() const { return status; }
+string Transaction::getIsbn() const { return isbn; }
+bool Transaction::isOpen() const { return status == "checked out"; }
 
 // Setters
 void Transaction::setBookTitle(const string& bookTitle) { this->bookTitle = bookTitle; }
@@ -49,6 +50,7 @@ void Transaction::setLoanDate(const string& loanDate) { this->loanDate = loanDat
 void Transaction::setDueDate(const string& dueDate) { this->dueDate = dueDate; }
 void Transaction::setReturnDate(const string& returnDate) { this->returnDate = returnDate; }
 void Transaction::setStatus(const string& status) { this->status = status; }
+void Transaction::setIsbn(const string& isbn) { this->isbn = isbn; }
 
 // Returns transaction data as a readable string
 string Transaction::toString() const {
@@ -57,7 +59,7 @@ string Transaction::toString() const {
 
 // Returns transaction data in file format (pipe-separated)
 string Transaction::toFileFormat() const {
-    return bookTitle + "|" + member + "|" + loanDate + "|" + dueDate + "|" + returnDate + "|" + status;
+    return bookTitle + "|" + member + "|" + loanDate + "|" + dueDate + "|" + returnDate + "|" + status + "|" + isbn;
 }
 
 // Displays transaction data in formatted columns
@@ -72,62 +74,22 @@ void Transaction::display() const {
 
 // STAFF ONLY: Save all transactions to file
 void Transaction::saveToFile(const vector<Transaction>& transactions, const string& filename) {
-    ofstream outFile(filename);
-    if (outFile.is_open()) {
-        for (const Transaction& t : transactions) {
-            outFile << t.toFileFormat() << endl;
-        }
-        outFile.close();
-        cout << "Transactions saved to " << filename << endl;
-    } else {
-        cout << "Error: Could not open file for writing." << endl;
-    }
+    vector<string> lines;
+    for (const Transaction& t : transactions) lines.push_back(t.toFileFormat());
+    writeLines(filename, lines);
 }
 
 // STAFF ONLY: Load all transactions from file
 vector<Transaction> Transaction::loadFromFile(const string& filename) {
     vector<Transaction> transactions;
-    ifstream inFile(filename);
-    
-    if (inFile.is_open()) {
-        string line;
-        while (getline(inFile, line)) {
-            istringstream iss(line);
-            string bookTitle, member, loanDate, dueDate, returnDate, status;
-            
-            getline(iss, bookTitle, '|');
-            getline(iss, member, '|');
-            getline(iss, loanDate, '|');
-            getline(iss, dueDate, '|');
-            getline(iss, returnDate, '|');
-            getline(iss, status, '|');
-            
-            Transaction t(bookTitle, member, loanDate, dueDate, returnDate, status);
-            transactions.push_back(t);
+    for (const Record& record : readRecords(filename, 6, 7)) {
+        const vector<string>& f = record.fields;
+        if (f[5] != "checked out" && f[5] != "returned") {
+            stopOnBadLine(filename, record.lineNumber, "the status must be checked out or returned");
         }
-        inFile.close();
-    } else {
-        cout << "Error: Could not open file for reading." << endl;
+        Transaction t(f[0], f[1], f[2], f[3], f[4], f[5]);
+        if (f.size() == 7) t.setIsbn(f[6]); // older files have no ISBN
+        transactions.push_back(t);
     }
-    
     return transactions;
 }
-
-// STAFF ONLY: Log a single transaction to file (append)
-void Transaction::logTransaction(const Transaction& t, const string& filename) {
-    
-
-	ofstream outFile(filename, ios::app);
-	// check if file exist, if not, show a warning
-	if (!outFile) { 
-		cerr << filename << " could not be opened!" << endl;
-    	exit(EXIT_FAILURE); // Terminate the program with a failure status
-	} else if (outFile.is_open()) {
-        outFile << t.toFileFormat() << endl;
-        outFile.close();
-    }
-}
-
-
-
-

@@ -1,34 +1,14 @@
 // Library.cpp
 #include "Library.h"
-#include <limits>
-#include <sstream>
+#include "Input.h"
+#include "Password.h"
+#include <algorithm> // for max()
+#include <cctype> // for tolower()
 
-// check correct date format
-bool isValidDateFormat(const string& date) {
-    istringstream iss(date);
-    int year, month, day;
-    char dash1, dash2;
-
-    if (iss >> year >> dash1 >> month >> dash2 >> day) {
-        if (dash1 == '-' && dash2 == '-' &&
-            year >= 1900 && year <= 2100 &&
-            month >= 1 && month <= 12 &&
-            day >= 1 && day <= 31) {
-            return true;
-        }
-    }
-    return false;
-}
-template <typename T>
-void InputValidation(T& input) { 
-while (true) {
-cin>> input;
-if (cin.fail()) {
-cin.clear();
-cin.ignore(numeric_limits<streamsize>::max(), '\n');
-cout <<"Invalid input, try again!"<<endl;
-} else 
-break; }
+// Usernames that differ only in capital letters are too easy to mix up
+static string lowerCase(string text) {
+    for (char& c : text) c = tolower(static_cast<unsigned char>(c));
+    return text;
 }
 
 Library::Library() {
@@ -40,6 +20,22 @@ void Library::loadData() {
 books = BookInfo::loadFromFile("bookinfo.txt");
     members = MemberAccount::loadFromFile("members.txt");    
 transactions = Transaction::loadFromFile("transactions.txt");
+
+// older transactions have no ISBN, fill it in when exactly one book has that title
+for (Transaction& t: transactions) {
+if (!t.getIsbn().empty()) continue;
+int matches = 0;
+string isbn;
+for (const BookInfo& book: books) {
+if (book.getTitle()==t.getBookTitle()) { matches++; isbn = book.getIsbn(); }
+}
+if (matches==1) t.setIsbn(isbn);
+}
+saveData(); // so plain text passwords do not stay in the file
+}
+
+Library::~Library() {
+for (MemberAccount* member: members) delete member;
 }
 
 void Library::saveData() {  
@@ -48,11 +44,9 @@ BookInfo::saveToFile(books,"bookinfo.txt");
 Transaction::saveToFile(transactions,"transactions.txt");}
 
 bool Library::login() {
-string username,   password;
 cout<<"\n=== Login ===\n";
-cout<<"Username: ";
-cin>>username;
-cout<<"Password: "; cin>>password;
+string username = readLine("Username: ");
+string password = readLine("Password: ");
 
 for (MemberAccount* member: members) {
 if (member->login(username,password)) {
@@ -85,18 +79,19 @@ cout<<"\n[Access denied - Staff only]\n";
 string title,author,isbn, genre;
       int copies;
 
-while(true) {
-cin.ignore();
 cout<<"\n=== Add New Book ===\n";
-cout<<"Title: "; getline(cin,title);
-cout<<"Author: "; getline(cin,author);
-cout<<"ISBN: ";getline(cin,isbn);
-cout<<"Genre:"; getline(cin,genre);
-cout<<"Number of copies: ";
-InputValidation(copies);
-if(copies <=0) {
-cout<<"Invalid number of copies, try again ";
-} else break;
+title = readText("Title: ", true);
+author = readText("Author: ", true);
+isbn = readWord("ISBN: ");
+for(const BookInfo& book: books) {
+if(book.hasIsbn(isbn)) {
+cout<<"A book with this ISBN already exists: "<<book.getTitle()<<endl;
+return; }
+}
+genre = readText("Genre: ", false);
+copies = readInt("Number of copies: ");
+while(copies <=0) {
+copies = readInt("Number of copies must be at least 1, try again: ");
 }
 
 BookInfo newBook(title,author,isbn,genre,copies);
@@ -110,13 +105,16 @@ if(!isStaff()){
 cout<<"\n[Access denied - Staff only]\n";
 return; }
 
-string isbn ;
 cout<<"\n=== Remove Book ===\n";
-cout<<"Enter ISBN of book to remove: ";
-cin>>isbn;
+string isbn = readLine("Enter ISBN of book to remove: ");
 
 for (auto it = books.begin(); it!= books.end(); ++it) {
-if (it->getIsbn()==isbn){
+if (it->hasIsbn(isbn)){
+for (const Transaction& t: transactions) {
+if (t.isOpen() && it->hasIsbn(t.getIsbn())) {
+cout<<"This book is still checked out by "<<t.getMember()<<", return it first.\n";
+return; }
+}
 cout<<"Removing: "<< it->getTitle()<<endl;
 books.erase(it);
 saveData();
@@ -142,12 +140,14 @@ string Library::generateMemberID() {
 int maxID=0;
 for(const MemberAccount* m: members){
 string id = m->getMemberID();
-if(id[0]=='M') {
-int num = stoi(id.substr(1));
+int num;
+if(!id.empty() && id[0]=='M' && toInt(id.substr(1),num)) {
 maxID = max(maxID,num);
 }}
 int next = maxID +1;
-return "M" + string(3- to_string(next).length(), '0') + to_string(next);
+string number = to_string(next);
+while(number.length()<3) number = "0" + number; // M001, and M1000 after M999
+return "M" + number;
 }
 
 void Library::AddMember() {
@@ -157,18 +157,25 @@ return; }
 
 string username,password,name,email,memberID,role;
 
-cin.ignore();
 cout<<"\n=== Add New Member ===\n";
-cout<<"Username: "; getline(cin,username);
-cout<<"Password: "; getline(cin,password);
-cout<<"Full Name: ";getline(cin,name);
-cout<<"Email: "; getline(cin,email);
+username = readWord("Username: ");
+for(const MemberAccount* m: members) {
+if(lowerCase(m->getUsername())==lowerCase(username)) {
+cout<<"This username is already taken.\n";
+return; }
+}
+password = readWord("Password (at least 8 characters): ");
+while(password.length()<8) {
+password = readWord("Too short, use at least 8 characters: ");
+}
+password = hashPassword(password);
+name = readText("Full Name: ", true);
+email = readText("Email: ", false);
 memberID = generateMemberID();
 cout<<"Assigned Member ID: "<< memberID <<endl;
 
 while(true){
-cout<<"Role (staff/user): ";
-getline(cin,role);
+role = readLine("Role (staff/user): ");
 if(role=="staff" || role=="user") break;
 cout<<"Invalid role. Please enter 'staff' or 'user'\n";
 }
@@ -188,14 +195,21 @@ if(!isStaff()){
 cout<<"\n[Access denied - Staff only]\n";
 return; }
 
-string memberID;
 cout<<"\n=== Remove Member ===\n";
-cout<<"Enter Member ID to remove: ";
-cin>>memberID;
+string memberID = readLine("Enter Member ID to remove: ");
 
 for(auto it = members.begin(); it!= members.end(); ++it){
 MemberAccount* acc = *it;
 if(acc->getMemberID()==memberID){
+// loggedInMember points to this account, deleting it would crash the next action
+if(acc==loggedInMember) {
+cout<<"You cannot remove the account you are logged in with.\n";
+return; }
+for (const Transaction& t: transactions) {
+if (t.isOpen() && t.getMember()==acc->getUsername()) {
+cout<<"This member still has a book checked out: "<<t.getBookTitle()<<endl;
+return; }
+}
 cout<<"Removing: "<<acc->getName()<<endl;
 delete acc;
 members.erase(it);
@@ -244,41 +258,20 @@ void Library::CheckoutBook(){
         return;
     }
 
-    string isbn;
     cout << "\n=== Checkout Book ===\n";
-    cout << "Enter ISBN of book to checkout: ";
-    cin >> isbn;
+    string isbn = readLine("Enter ISBN of book to checkout: ");
 
     for (BookInfo& book : books) {
-        if (book.getIsbn() == isbn) {
+        if (book.hasIsbn(isbn)) {
             if (book.checkOut()) {
-                string loanDate;
-                string dueDate;
-
-                cin.ignore();  // clear leftover newline
-
-                // loan date
-                do {
-                    cout << "Enter loan date (YYYY-MM-DD): ";
-                    getline(cin, loanDate);
-                    if (!isValidDateFormat(loanDate)) {
-                        cout << "Invalid date format, try again.\n";
-                    }
-                } while (!isValidDateFormat(loanDate));
-
-                // due date
-                do {
-                    cout << "Enter due date (YYYY-MM-DD): ";
-                    getline(cin, dueDate);
-                    if (!isValidDateFormat(dueDate)) {
-                        cout << "Invalid date format, try again.\n";
-                    }
-                } while (!isValidDateFormat(dueDate));
+                string loanDate = readDate("Enter loan date (YYYY-MM-DD): ", "");
+                string dueDate = readDate("Enter due date (YYYY-MM-DD): ", loanDate);
 
                 Transaction newLoan(book.getTitle(),
                                     loggedInMember->getUsername(),
                                     loanDate,
                                     dueDate);
+                newLoan.setIsbn(book.getIsbn());
                 transactions.push_back(newLoan);
                 saveData();
                 cout << "Book checked out successfully!\n";
@@ -298,36 +291,28 @@ void Library::ReturnBook(){
         return; 
     }
 
-    string isbn;
     cout<<"\n=== Return Book ===\n";
-    cout<<"Enter ISBN of book to return: ";
-    cin>>isbn;
-    cin.ignore();
+    string isbn = readLine("Enter ISBN of book to return: ");
 
     bool bookfound = false;
 
     for(BookInfo& book: books){
-        if(book.getIsbn()==isbn){
+        if(book.hasIsbn(isbn)){
             bookfound=true;
 
             bool openloan=false;
-            string currentUser = loggedInMember->getUsername();
+            string borrower = loggedInMember->getUsername();
+            // staff can take back a book for someone else, even if that account is gone
+            if(isStaff()) {
+                string other = readLine("Borrower's username (press Enter for yourself): ");
+                if(!other.empty()) borrower = other;
+            }
 
             for(Transaction& t: transactions){
-                if(t.getBookTitle()==book.getTitle() &&
-                   t.getMember()== currentUser &&
-                   t.getStatus()=="checked out"){
+                if(book.hasIsbn(t.getIsbn()) && t.getMember()==borrower && t.isOpen()){
 
                     book.returnBook();
-                    string returnDate;
-
-                    do {
-                    	cout << "Enter return date (YYYY-MM-DD): ";
-                    	getline(cin, returnDate);
-                    	if (!isValidDateFormat(returnDate)) {
-                        	cout << "Invalid date format, try again.\n";
-                    	}
-                	} while (!isValidDateFormat(returnDate));
+                    string returnDate = readDate("Enter return date (YYYY-MM-DD): ", t.getLoanDate());
 
                     t.setReturnDate(returnDate);
                     t.setStatus("returned");
@@ -338,7 +323,7 @@ void Library::ReturnBook(){
                 }
             }
 
-            if(!openloan) cout<<"You do not have this book checked out."<<endl;
+            if(!openloan) cout<<borrower<<" does not have this book checked out."<<endl;
             return;
         }
     }

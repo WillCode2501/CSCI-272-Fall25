@@ -32,6 +32,7 @@ public:
     int getTotalCopies() const;
     int getAvailableCopies() const;
     bool isAvailable() const; // check if copies > 0
+    bool hasIsbn(const string& other) const; // ignores dashes
     
     // Setters
     void setTitle(const string& title);

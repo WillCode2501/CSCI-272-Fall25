@@ -2,9 +2,9 @@
 // Stores book information for the library system
 #include "BookInfo.h"
 #include <iomanip> // for formatting in display()
-#include <sstream> // for istringstream and ostringstream
-#include <fstream> // ifstream and ofstream for file I/O
-#include <cstdlib> // for exit()
+#include <cctype> // for toupper()
+#include "FileStore.h"
+#include "Input.h" // for toInt()
 
 
 // Full constructor, fills everything
@@ -100,63 +100,34 @@ ostream& operator<<(ostream& os, const BookInfo& book) {
 }
 
 
+// Same ISBN with or without dashes
+bool BookInfo::hasIsbn(const string& other) const {
+    string a, b;
+    for (char c : isbn) if (c != '-') a += toupper(static_cast<unsigned char>(c));
+    for (char c : other) if (c != '-') b += toupper(static_cast<unsigned char>(c));
+    return a == b;
+}
+
 // Save all books to file
 void BookInfo::saveToFile(const vector<BookInfo>& books, const string& filename) {
-    ofstream outFile(filename);
-    if (outFile.is_open()) {
-    	// for range loop, all bookinfo in the vector
-        for (const BookInfo& book : books) {
-            outFile << book.toFileFormat() << endl;
-        }
-        outFile.close();
-        cout << "Books saved to " << filename << endl;
-    } else {
-        cerr << "Error: " << filename << " could not open file for writing." << endl;
-        exit(EXIT_FAILURE); // Terminate the program with a failure status
-    }
+    vector<string> lines;
+    for (const BookInfo& book : books) lines.push_back(book.toFileFormat());
+    writeLines(filename, lines);
 }
 
 // Load all books from file
 vector<BookInfo> BookInfo::loadFromFile(const string& filename) {
     vector<BookInfo> books;
-    ifstream inFile(filename);
-    
-    // Check if file exist, if not terminate program
-    if (!inFile) {
-    	cerr << filename << " could not be opened!" << endl;
-    	exit(EXIT_FAILURE); // Terminate the program with a failure status
-	} else if (inFile.is_open()) {
-        string line;
-        while (getline(inFile, line)) {
-            istringstream iss(line);
-            string title, author, isbn, genre;
-            int totalCopies, availableCopies;
-            
-            // extract book info and read until '|'
-            getline(iss, title, '|');
-            getline(iss, author, '|');
-            getline(iss, isbn, '|');
-            getline(iss, genre, '|');
-            
-            // get totalCopies and availableCopies
-            string totalStr, availStr;
-            getline(iss, totalStr, '|');
-            getline(iss, availStr, '|');
-            
-            // convert string to int
-            totalCopies = stoi(totalStr);
-            availableCopies = stoi(availStr);
-            
-            // create object book and add it to vector books
-            BookInfo book(title, author, isbn, genre, totalCopies);
-            book.setAvailableCopies(availableCopies);
-            books.push_back(book);
+    for (const Record& record : readRecords(filename, 6, 6)) {
+        const vector<string>& f = record.fields;
+        int totalCopies = 0, availableCopies = 0;
+        if (!toInt(f[4], totalCopies) || !toInt(f[5], availableCopies) ||
+            availableCopies < 0 || availableCopies > totalCopies) {
+            stopOnBadLine(filename, record.lineNumber, "the number of copies is not valid");
         }
-        inFile.close();
+        BookInfo book(f[0], f[1], f[2], f[3], totalCopies);
+        book.setAvailableCopies(availableCopies);
+        books.push_back(book);
     }
-    
     return books;
 }
-
-
-

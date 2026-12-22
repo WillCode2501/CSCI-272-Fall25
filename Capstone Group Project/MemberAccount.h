@@ -11,7 +11,7 @@ using namespace std;
 class MemberAccount {
 private:
     string username;
-    string password;
+    string password; // salted hash, see Password.h
     string name;
     string email;
     string memberID;
