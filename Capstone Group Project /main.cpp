@@ -26,6 +26,7 @@ int main() {
         cout << "10. Exit\n";
         cout << "Enter choice: ";
         cin >> choice;
+        if (cin.eof()) break; // no more input, leave instead of looping forever
         
         if (choice == 1) {
             myLibrary.AddBook();
@@ -48,7 +49,8 @@ int main() {
         // Adding an exception handling
         } else if (cin.fail() || choice < 1 || choice > 10) {
 			cin.clear(); // Reset state bits
-			cin.ignore(10000, '\n');  // Discard up to 1000 characters or until new line
+			cin.ignore(10000, '\n');  // Discard up to 10000 characters or until new line
+			cout << "Invalid choice, try again.\n";
 		}
 
         

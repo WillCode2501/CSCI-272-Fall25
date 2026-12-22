@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <sstream>
 #include <fstream>
+#include <cstdlib> // for exit()
 
 // Full constructor, fills everything
 MemberAccount::MemberAccount(const string& username, const string& password, const string& name, const string& email, const string& memberID, const string& role) {
@@ -102,6 +103,9 @@ vector<MemberAccount*> MemberAccount::loadFromFile(const string& filename) {
 
     string line;
     while (getline(inFile, line)) {
+        // files saved on Windows end each line with '\r', remove it so Mac/Linux read it the same
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue; // skip blank lines
         istringstream iss(line);
         string username, password, name, email, memberID, role;
 

@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <sstream>
 #include <fstream>
+#include <cstdlib> // for exit()
 
 // Full constructor
 Transaction::Transaction(const string& bookTitle, const string& member, const string& loanDate, const string& dueDate, const string& returnDate, const string& status) {
@@ -92,6 +93,9 @@ vector<Transaction> Transaction::loadFromFile(const string& filename) {
     if (inFile.is_open()) {
         string line;
         while (getline(inFile, line)) {
+            // files saved on Windows end each line with '\r', remove it so Mac/Linux read it the same
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty()) continue; // skip blank lines
             istringstream iss(line);
             string bookTitle, member, loanDate, dueDate, returnDate, status;
             

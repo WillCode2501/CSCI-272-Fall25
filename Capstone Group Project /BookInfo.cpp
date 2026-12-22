@@ -127,7 +127,12 @@ vector<BookInfo> BookInfo::loadFromFile(const string& filename) {
     	exit(EXIT_FAILURE); // Terminate the program with a failure status
 	} else if (inFile.is_open()) {
         string line;
+        int lineNumber = 0;
         while (getline(inFile, line)) {
+            lineNumber++;
+            // files saved on Windows end each line with '\r', remove it so Mac/Linux read it the same
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty()) continue; // skip blank lines
             istringstream iss(line);
             string title, author, isbn, genre;
             int totalCopies, availableCopies;
@@ -144,8 +149,14 @@ vector<BookInfo> BookInfo::loadFromFile(const string& filename) {
             getline(iss, availStr, '|');
             
             // convert string to int
-            totalCopies = stoi(totalStr);
-            availableCopies = stoi(availStr);
+            // stop with a clear message if the line is damaged, so the file is not overwritten
+            try {
+                totalCopies = stoi(totalStr);
+                availableCopies = stoi(availStr);
+            } catch (const exception&) {
+                cerr << filename << " line " << lineNumber << " is not a valid book: " << line << endl;
+                exit(EXIT_FAILURE);
+            }
             
             // create object book and add it to vector books
             BookInfo book(title, author, isbn, genre, totalCopies);

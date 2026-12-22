@@ -1,31 +1,90 @@
 // Library.cpp
 #include "Library.h"
 #include <limits>
-#include <sstream>
+#include <algorithm> // for max()
+#include <cctype> // for isdigit()
+#include <cstdlib> // for exit()
 
-// check correct date format
-bool isValidDateFormat(const string& date) {
-    istringstream iss(date);
-    int year, month, day;
-    char dash1, dash2;
-
-    if (iss >> year >> dash1 >> month >> dash2 >> day) {
-        if (dash1 == '-' && dash2 == '-' &&
-            year >= 1900 && year <= 2100 &&
-            month >= 1 && month <= 12 &&
-            day >= 1 && day <= 31) {
-            return true;
-        }
+// Stop the program when there is no more input, instead of asking forever
+// Nothing is lost because every completed action is already saved
+void stopIfInputEnded() {
+    if (cin.eof()) {
+        cout << "\nInput ended, closing the program.\n";
+        exit(EXIT_FAILURE);
     }
-    return false;
 }
+
+// Discard the rest of the current input line
+void clearLine() {
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+}
+
+// Check for a real calendar date written as YYYY-MM-DD
+bool isValidDate(const string& date) {
+    if (date.length() != 10 || date[4] != '-' || date[7] != '-') return false;
+    for (int i = 0; i < 10; i++) {
+        if (i != 4 && i != 7 && !isdigit(static_cast<unsigned char>(date[i]))) return false;
+    }
+
+    int year = stoi(date.substr(0, 4));
+    int month = stoi(date.substr(5, 2));
+    int day = stoi(date.substr(8, 2));
+    if (year < 1900 || year > 2100 || month < 1 || month > 12) return false;
+
+    int daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    bool leapYear = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    if (leapYear) daysInMonth[1] = 29;
+    return day >= 1 && day <= daysInMonth[month - 1];
+}
+
+// Ask until the date is valid and not before the earliest date (leave earliest empty for no limit)
+// YYYY-MM-DD dates sort correctly as plain strings, so < compares them
+string readDate(const string& prompt, const string& earliest) {
+    string date;
+    while (true) {
+        cout << prompt;
+        getline(cin, date);
+        if (!isValidDate(date)) {
+            stopIfInputEnded();
+            cout << "Invalid date, use a real date as YYYY-MM-DD.\n";
+        } else if (date < earliest) {
+            cout << "Date cannot be before the loan date (" << earliest << ").\n";
+        } else return date;
+    }
+}
+
+// Ask for one line of text. '|' is refused because it separates the fields in the .txt files
+string readText(const string& prompt, bool required) {
+    string text;
+    while (true) {
+        cout << prompt;
+        getline(cin, text);
+        if (text.empty()) stopIfInputEnded();
+        if (text.find('|') != string::npos) {
+            cout << "The '|' character is not allowed, try again.\n";
+        } else if (required && text.empty()) {
+            cout << "This cannot be empty, try again.\n";
+        } else return text;
+    }
+}
+
+// Same as readText but without spaces, for values that are later read with cin >>
+string readWord(const string& prompt) {
+    while (true) {
+        string text = readText(prompt, true);
+        if (text.find_first_of(" \t") == string::npos) return text;
+        cout << "Spaces are not allowed, try again.\n";
+    }
+}
+
 template <typename T>
 void InputValidation(T& input) { 
 while (true) {
 cin>> input;
 if (cin.fail()) {
+stopIfInputEnded();
 cin.clear();
-cin.ignore(numeric_limits<streamsize>::max(), '\n');
+clearLine();
 cout <<"Invalid input, try again!"<<endl;
 } else 
 break; }
@@ -53,6 +112,7 @@ cout<<"\n=== Login ===\n";
 cout<<"Username: ";
 cin>>username;
 cout<<"Password: "; cin>>password;
+stopIfInputEnded();
 
 for (MemberAccount* member: members) {
 if (member->login(username,password)) {
@@ -85,18 +145,22 @@ cout<<"\n[Access denied - Staff only]\n";
 string title,author,isbn, genre;
       int copies;
 
-while(true) {
-cin.ignore();
+clearLine(); // clear leftover newline from the menu
 cout<<"\n=== Add New Book ===\n";
-cout<<"Title: "; getline(cin,title);
-cout<<"Author: "; getline(cin,author);
-cout<<"ISBN: ";getline(cin,isbn);
-cout<<"Genre:"; getline(cin,genre);
+title = readText("Title: ", true);
+author = readText("Author: ", true);
+isbn = readWord("ISBN: ");
+for(const BookInfo& book: books) {
+if(book.getIsbn()==isbn) {
+cout<<"A book with this ISBN already exists: "<<book.getTitle()<<endl;
+return; }
+}
+genre = readText("Genre: ", false);
 cout<<"Number of copies: ";
 InputValidation(copies);
-if(copies <=0) {
-cout<<"Invalid number of copies, try again ";
-} else break;
+while(copies <=0) {
+cout<<"Number of copies must be at least 1, try again: ";
+InputValidation(copies);
 }
 
 BookInfo newBook(title,author,isbn,genre,copies);
@@ -157,12 +221,17 @@ return; }
 
 string username,password,name,email,memberID,role;
 
-cin.ignore();
+clearLine(); // clear leftover newline from the menu
 cout<<"\n=== Add New Member ===\n";
-cout<<"Username: "; getline(cin,username);
-cout<<"Password: "; getline(cin,password);
-cout<<"Full Name: ";getline(cin,name);
-cout<<"Email: "; getline(cin,email);
+username = readWord("Username: ");
+for(const MemberAccount* m: members) {
+if(m->getUsername()==username) {
+cout<<"This username is already taken.\n";
+return; }
+}
+password = readWord("Password: ");
+name = readText("Full Name: ", true);
+email = readText("Email: ", false);
 memberID = generateMemberID();
 cout<<"Assigned Member ID: "<< memberID <<endl;
 
@@ -170,6 +239,7 @@ while(true){
 cout<<"Role (staff/user): ";
 getline(cin,role);
 if(role=="staff" || role=="user") break;
+stopIfInputEnded();
 cout<<"Invalid role. Please enter 'staff' or 'user'\n";
 }
 
@@ -196,6 +266,10 @@ cin>>memberID;
 for(auto it = members.begin(); it!= members.end(); ++it){
 MemberAccount* acc = *it;
 if(acc->getMemberID()==memberID){
+// loggedInMember points to this account, deleting it would crash the next action
+if(acc==loggedInMember) {
+cout<<"You cannot remove the account you are logged in with.\n";
+return; }
 cout<<"Removing: "<<acc->getName()<<endl;
 delete acc;
 members.erase(it);
@@ -252,28 +326,9 @@ void Library::CheckoutBook(){
     for (BookInfo& book : books) {
         if (book.getIsbn() == isbn) {
             if (book.checkOut()) {
-                string loanDate;
-                string dueDate;
-
-                cin.ignore();  // clear leftover newline
-
-                // loan date
-                do {
-                    cout << "Enter loan date (YYYY-MM-DD): ";
-                    getline(cin, loanDate);
-                    if (!isValidDateFormat(loanDate)) {
-                        cout << "Invalid date format, try again.\n";
-                    }
-                } while (!isValidDateFormat(loanDate));
-
-                // due date
-                do {
-                    cout << "Enter due date (YYYY-MM-DD): ";
-                    getline(cin, dueDate);
-                    if (!isValidDateFormat(dueDate)) {
-                        cout << "Invalid date format, try again.\n";
-                    }
-                } while (!isValidDateFormat(dueDate));
+                clearLine();  // clear leftover newline
+                string loanDate = readDate("Enter loan date (YYYY-MM-DD): ", "");
+                string dueDate = readDate("Enter due date (YYYY-MM-DD): ", loanDate);
 
                 Transaction newLoan(book.getTitle(),
                                     loggedInMember->getUsername(),
@@ -302,7 +357,7 @@ void Library::ReturnBook(){
     cout<<"\n=== Return Book ===\n";
     cout<<"Enter ISBN of book to return: ";
     cin>>isbn;
-    cin.ignore();
+    clearLine();
 
     bool bookfound = false;
 
@@ -319,15 +374,7 @@ void Library::ReturnBook(){
                    t.getStatus()=="checked out"){
 
                     book.returnBook();
-                    string returnDate;
-
-                    do {
-                    	cout << "Enter return date (YYYY-MM-DD): ";
-                    	getline(cin, returnDate);
-                    	if (!isValidDateFormat(returnDate)) {
-                        	cout << "Invalid date format, try again.\n";
-                    	}
-                	} while (!isValidDateFormat(returnDate));
+                    string returnDate = readDate("Enter return date (YYYY-MM-DD): ", t.getLoanDate());
 
                     t.setReturnDate(returnDate);
                     t.setStatus("returned");
